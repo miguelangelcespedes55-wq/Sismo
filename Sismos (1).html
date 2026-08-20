@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Geo-Observer | Monitoreo Sísmico</title>
+  
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --bg-dark: #0a0f18;
+      --card-bg: #161d2a;
+      --glass-border: rgba(255, 255, 255, 0.15);
+      --accent: #00e5ff;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --danger: #ff4757;
+      --input-bg: #0f172a;
+      --map-filter: none;
+    }
+
+    body.light-theme {
+      --bg-dark: #e2e8f0;
+      --card-bg: #ffffff;
+      --glass-border: rgba(0, 0, 0, 0.15);
+      --accent: #0284c7;
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --danger: #e11d48;
+      --input-bg: #f1f5f9;
+      --map-filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Poppins', sans-serif;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    header {
+      background: var(--card-bg);
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--glass-border);
+      z-index: 1000;
+    }
+
+    .title-container { display: flex; align-items: center; gap: 10px; }
+    .earth-symbol { font-size: 1.8rem; color: var(--accent); line-height: 1; }
+    h1 { font-size: 1.1rem; font-weight: 700; text-transform: uppercase; }
+
+    .btn-group { display: flex; gap: 8px; }
+    .btn {
+      color: var(--text-main);
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-pro { background: rgba(150, 150, 150, 0.15); border: 1px solid var(--glass-border); }
+    .btn-danger { background: rgba(255, 71, 87, 0.2); border: 1px solid rgba(255, 71, 87, 0.4); color: var(--danger); }
+
+    #main-container {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      background: #0a0f18;
+      filter: var(--map-filter);
+      transition: filter 0.3s ease;
+    }
+
+    .map-controls {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 1001;
+    }
+
+    .ctrl-btn {
+      width: 42px;
+      height: 42px;
+      background: var(--card-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      color: var(--text-main);
+      cursor: pointer;
+      font-size: 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+      z-index: 1001;
+      pointer-events: auto;
+    }
+
+    /* Caja del buscador emergente */
+    .search-input-container {
+      position: absolute;
+      top: 12px;
+      right: 62px;
+      width: 220px;
+      background: var(--card-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 6px;
+      display: none;
+      z-index: 1001;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    }
+    .search-input-container.active { display: block; }
+
+    #country-input {
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--glass-border);
+      color: var(--text-main);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      outline: none;
+    }
+
+    .suggestions-list {
+      max-height: 130px;
+      overflow-y: auto;
+      list-style: none;
+      margin-top: 5px;
+    }
+    .suggestions-list li {
+      padding: 6px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      color: var(--text-muted);
+      border-radius: 4px;
+    }
+    .suggestions-list li:hover { color: var(--text-main); background: rgba(0, 229, 255, 0.15); }
+
+    .settings-btn-container {
+      position: absolute;
+      bottom: 30px;
+      right: 12px;
+      z-index: 1001;
+    }
+
+    .bottom-dashboard {
+      position: absolute;
+      bottom: 30px;
+      left: 12px;
+      right: 64px;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 999;
+      pointer-events: none;
+    }
+
+    .floating-panel {
+      pointer-events: auto;
+      background: var(--card-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    #filter-panel label { display: block; font-size: 0.65rem; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; font-weight: 600; }
+    .slider-container { display: flex; align-items: center; gap: 8px; }
+    #mag-slider { flex: 1; accent-color: var(--accent); cursor: pointer; }
+    #mag-value { font-weight: 700; color: var(--accent); width: 25px; text-align: right; font-size: 0.8rem; }
+
+    #stats-panel h3 { font-size: 0.65rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; font-weight: 600; }
+    .stat-row { display: flex; justify-content: space-between; font-size: 0.75rem; line-height: 1.3; }
+    .stat-value { font-weight: 700; color: var(--accent); }
+    .stat-max { color: var(--danger); }
+
+    footer {
+      background: var(--card-bg);
+      border-top: 1px solid var(--glass-border);
+      padding: 6px 10px;
+      text-align: center;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      z-index: 1000;
+    }
+
+    footer span { font-weight: 600; color: var(--text-main); }
+
+    .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(8px); display: none; justify-content: center; align-items: center; z-index: 2000; padding: 15px; }
+    .modal-overlay.open { display: flex; }
+    .modal-card { background: var(--card-bg); color: var(--text-main); width: 100%; max-width: 500px; border-radius: 16px; padding: 20px; border: 1px solid var(--glass-border); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px solid var(--glass-border); padding-bottom: 10px; }
+    .close-btn { background: transparent; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer; }
+    .modal-body ul { margin-left: 18px; color: var(--text-muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="title-container">
+      <span class="earth-symbol">♁</span>
+      <h1>Geo-Observer</h1>
+    </div>
+    <div class="btn-group">
+      <button class="btn btn-pro" onclick="openModal('prevencion')">🛡️</button>
+      <button class="btn btn-danger" onclick="openModal('emergencia')">🚨</button>
+    </div>
+  </header>
+
+  <div id="main-container">
+    <div id="map"></div>
+
+    <div class="map-controls">
+      <button class="ctrl-btn" onclick="toggleBuscador()" title="Buscar País">🔍</button>
+      <button class="ctrl-btn" onclick="irAPeru()" title="Centrar Perú">🇵🇪</button>
+    </div>
+
+    <!-- Buscador desplegable -->
+    <div class="search-input-container" id="search-container">
+      <input type="text" id="country-input" placeholder="Buscar país..." oninput="filtrarPaises(this.value)">
+      <ul class="suggestions-list" id="suggestions"></ul>
+    </div>
+
+    <div class="bottom-dashboard">
+      <div id="filter-panel" class="floating-panel">
+        <label for="mag-slider">Filtro Magnitud Mínima</label>
+        <div class="slider-container">
+          <input type="range" id="mag-slider" min="2.5" max="8.0" step="0.1" value="2.5">
+          <span id="mag-value">2.5</span>
+        </div>
+      </div>
+
+      <div id="stats-panel" class="floating-panel">
+        <h3>Resumen Semanal</h3>
+        <div class="stat-row"><span>Sismos Registrados:</span> <span id="stat-total" class="stat-value">--</span></div>
+        <div class="stat-row"><span>Magnitud Máxima:</span> <span id="stat-max" class="stat-value stat-max">--</span></div>
+      </div>
+    </div>
+
+    <div class="settings-btn-container">
+      <button class="ctrl-btn" id="btn-toggle-theme" onclick="cambiarTema()" title="Cambiar Modo">⚙️</button>
+    </div>
+  </div>
+
+  <footer>
+    Creado por: <span>Ángel Miguel Torres Céspedes</span> & <span>Brisa Sol Alarcón Natividad</span>
+  </footer>
+
+  <div id="modal-prevencion" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🛡️ Prevención</h2>
+        <button class="close-btn" onclick="closeModal('prevencion')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <ul>
+          <li><strong>Mochila de Emergencia:</strong> Incluir agua, alimentos no perecibles, botiquín y linterna.</li>
+          <li><strong>Plan Familiar:</strong> Tener identificadas las zonas seguras dentro y fuera de casa.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-emergencia" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🚨 Emergencia</h2>
+        <button class="close-btn" onclick="closeModal('emergencia')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <ul>
+          <li><strong>Mantener la calma:</strong> Ubicarse en zonas de seguridad estructurales.</li>
+          <li><strong>Evacuación:</strong> No utilizar ascensores durante o inmediatamente después del sismo.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    let map, geojsonLayer, sismosData;
+    let esModoOscuro = true;
+
+    // Lista integrada de países principales y coordenadas para evitar fallos CORS
+    const basePaises = {
+      "Perú": [-9.19, -75.01, 5],
+      "Chile": [-35.67, -71.54, 4],
+      "México": [23.63, -102.55, 5],
+      "Japón": [36.20, 138.25, 5],
+      "Estados Unidos": [37.09, -95.71, 4],
+      "Ecuador": [-1.83, -78.18, 6],
+      "Colombia": [4.57, -74.29, 5],
+      "Argentina": [-38.41, -63.61, 4],
+      "España": [40.46, -3.74, 5],
+      "Italia": [41.87, 12.56, 5],
+      "Turquía": [38.96, 35.24, 5],
+      "Indonesia": [-0.78, 113.92, 4]
+    };
+
+    function initMap() {
+      map = L.map('map', { zoomControl: false }).setView([-9.19, -75.01], 4);
+
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap'
+      }).addTo(map);
+
+      setTimeout(() => { map.invalidateSize(); }, 400);
+      cargarSismos();
+    }
+
+    function cambiarTema() {
+      esModoOscuro = !esModoOscuro;
+      if (esModoOscuro) {
+        document.body.classList.remove('light-theme');
+      } else {
+        document.body.classList.add('light-theme');
+      }
+      map.invalidateSize();
+    }
+
+    function toggleBuscador() {
+      const container = document.getElementById('search-container');
+      container.classList.toggle('active');
+      if (container.classList.contains('active')) {
+        document.getElementById('country-input').focus();
+      }
+    }
+
+    function filtrarPaises(texto) {
+      const list = document.getElementById('suggestions');
+      list.innerHTML = '';
+      if (!texto.trim()) return;
+
+      const coincidencias = Object.keys(basePaises).filter(pais => 
+        pais.toLowerCase().includes(texto.toLowerCase())
+      );
+
+      coincidencias.forEach(pais => {
+        const li = document.createElement('li');
+        li.innerText = pais;
+        li.onclick = () => irAPais(pais);
+        list.appendChild(li);
+      });
+    }
+
+    function irAPais(nombrePais) {
+      const datos = basePaises[nombrePais];
+      if (datos) {
+        map.flyTo([datos[0], datos[1]], datos[2], { duration: 1.5 });
+      }
+      document.getElementById('search-container').classList.remove('active');
+      document.getElementById('country-input').value = '';
+      document.getElementById('suggestions').innerHTML = '';
+    }
+
+    function getColor(mag) {
+      return mag >= 6.5 ? '#ff4757' : mag >= 4.5 ? '#ffa502' : '#00e5ff';
+    }
+
+    function styleLayer(feature, latlng) {
+      const mag = feature.properties.mag || 0;
+      return L.circleMarker(latlng, {
+        radius: Math.max(mag * 2.2, 4),
+        fillColor: getColor(mag),
+        color: '#ffffff',
+        weight: 1,
+        opacity: 0.9,
+        fillOpacity: 0.7
+      });
+    }
+
+    function onEachFeature(feature, layer) {
+      const props = feature.properties;
+      const mag = props.mag ? props.mag.toFixed(1) : 'N/A';
+      layer.bindPopup(`<b>📍 ${props.place}</b><br>Magnitud: M ${mag}<br>Profundidad: ${feature.geometry.coordinates[2]} km`);
+    }
+
+    function cargarSismos() {
+      const script = document.createElement('script');
+      script.src = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojsonp';
+      document.body.appendChild(script);
+    }
+
+    window.eqfeed_callback = function(data) {
+      sismosData = data;
+      actualizarMapa(2.5);
+      actualizarEstadisticas(data);
+    };
+
+    function actualizarMapa(minMag) {
+      if (geojsonLayer) map.removeLayer(geojsonLayer);
+      if (!sismosData) return;
+
+      geojsonLayer = L.geoJSON(sismosData, {
+        pointToLayer: styleLayer,
+        onEachFeature: onEachFeature,
+        filter: (f) => f.properties.mag >= minMag
+      }).addTo(map);
+    }
+
+    function actualizarEstadisticas(data) {
+      const total = data.features.length;
+      document.getElementById('stat-total').innerText = total;
+
+      if (total > 0) {
+        const maxMag = Math.max(...data.features.map(f => f.properties.mag || 0));
+        document.getElementById('stat-max').innerText = maxMag.toFixed(1);
+      }
+    }
+
+    function irAPeru() {
+      map.flyTo([-9.19, -75.01], 5);
+    }
+
+    function openModal(id) { document.getElementById(`modal-${id}`).classList.add('open'); }
+    function closeModal(id) { document.getElementById(`modal-${id}`).classList.remove('open'); }
+
+    document.getElementById('mag-slider').addEventListener('input', (e) => {
+      document.getElementById('mag-value').innerText = e.target.value;
+      actualizarMapa(parseFloat(e.target.value));
+    });
+
+    window.onload = initMap;
+  </script>
+</body>
+</html>
